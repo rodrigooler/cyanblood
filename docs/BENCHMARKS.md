@@ -27,7 +27,7 @@ Hetzner cpx42 (8 shared AMD vCPU, 16 GB), 2026-12-24. PostgreSQL 19 and the load
 | `GET /v1/webhooks` | 1 | 197 | 295 | 8.08 ms | 5.23 ms |
 | `GET /v1/webhooks` | 50 | 1,107 | 1,601 | 66.03 ms | 47.57 ms |
 
-Peak memory: 622 MB Bun, 528 MB Blood (includes password hashing). `/health` p99 during 8 concurrent logins: 6.1 ms Bun, 7.2 ms Blood.
+Peak memory: 622 MB Bun, 528 MB Blood. Almost all of it is password hashing, not the server: the run does 8 logins at once and argon2id takes 64 MiB for each, so these two numbers do not show the footprint of either one. `/health` p99 during 8 concurrent logins: 6.1 ms Bun, 7.2 ms Blood.
 
 **How to read it**
 
@@ -42,6 +42,19 @@ An earlier run on a busy laptop with an environment API key showed 15,620 agains
 ## Server speed: cyanblood against hand-written Blood
 
 The same small shop, both in Blood: reads at 98% and creates at 98% of the hand-written version, updates at 164%, peak memory 3.7 MB against 3.5 MB.
+
+## Server memory, without logins
+
+`tests/demo` (one table, API key, no login), release build with Blood 0.0.23, on an Apple Silicon Mac, 2026-12-26. 5 runs of 10 s with `oha -c 50` on `GET /products`; resident memory read once idle and once in the middle of the load.
+
+| | |
+|---|---|
+| Idle | 4.5 MB |
+| Under load | 6.0 to 7.8 MB |
+| Requests per second, median | 43,171 |
+| Binary | 2.5 MB |
+
+This is a small app on a different machine from the port above, with no Bun run beside it: do not compare it with 622 MB.
 
 ## Agent productivity
 

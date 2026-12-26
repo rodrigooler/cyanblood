@@ -27,7 +27,7 @@ Hetzner cpx42 (8 shared AMD vCPU, 16 GB), 2026-12-24. PostgreSQL 19 and the load
 | `GET /v1/webhooks` | 1 | 197 | 295 | 8.08 ms | 5.23 ms |
 | `GET /v1/webhooks` | 50 | 1,107 | 1,601 | 66.03 ms | 47.57 ms |
 
-Peak memory: 622 MB Bun, 528 MB Blood. Almost all of it is password hashing, not the server: the run does 8 logins at once and argon2id takes 64 MiB for each, so these two numbers do not show the footprint of either one. `/health` p99 during 8 concurrent logins: 6.1 ms Bun, 7.2 ms Blood.
+Peak memory: 622 MB Bun, 528 MB Blood. Most of it is password hashing, not the server: the run does 8 logins at once and argon2id takes 64 MiB for each, so these two numbers do not show the footprint of either one. `/health` p99 during 8 concurrent logins: 6.1 ms Bun, 7.2 ms Blood.
 
 **How to read it**
 

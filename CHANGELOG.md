@@ -2,6 +2,10 @@
 
 Every change that reaches an app gets an entry here, newest first, with the steps an app needs. `check.sh` fails when `bin/`, `modules/`, `template/` or `fmt/` changed and this file did not. The log starts after `81dc416`, at #7.
 
+## 2026-12-27: Blood 0.0.24 (#19)
+
+Upgrade: `blood toolchain install 0.0.24 && blood toolchain default 0.0.24`, then `blood pkg update` in the app. Name 0.0.24 wherever the app pins the compiler (Dockerfile, CI, runbooks). Run `blood rewrite --to 0.0.24 --from 0.0.23 --allow-dirty` in the app and apply what it lists with `--apply`. The default is for the whole machine: `blood toolchain default 0.0.23` again before building an app still on 0.0.23.
+
 ## 2026-12-26: vein is now cyanblood (#16)
 
 Upgrade: nothing in the app. On a machine that had `vein` on the `PATH`, `ln -s ~/www/cyanblood/bin/cyanblood ~/.local/bin/cyanblood`. The command is `cyanblood`; `bin/vein` stays as a link, so scripts and `VEIN=` keep working. `vein.lock`, `vein.commit`, the `vein_` names in generated code and the `vein_` tables and role in the database keep their names: never rename them.

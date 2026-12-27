@@ -61,7 +61,7 @@ for f in CLAUDE.md llms/api.md llms/blood/effects.md vein.lock; do echo "$out" |
 
 # Lint reports what the app wrote, with its line, and fails nothing.
 want 0 "advice lint[unmarked_copy] (app.model.TakeItem)" "$cyanblood" check
-echo "$out" | grep -qE '^model\.blood:[0-9]+: advice' || bad "a lint finding without its line"
+echo "$out" | grep -qE '^model\.blood:[0-9]+(:[0-9]+)?: advice' || bad "a lint finding without its line"
 echo "$out" | grep -qE '^(gen|\.blood)/' && bad "lint reported a file that the app did not write"
 # cyanblood drops the database password from the reports of "blood test": they must still be where it looks.
 find "${BLOOD_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/blood}"/v1/ws/*/*/test-runs -type f -newer model.blood | grep -q . || bad "Blood moved its test reports: see forget_reports"
@@ -89,7 +89,7 @@ rm loose.blood loose.txt loose.py
 scenario() { printf 'namespace app\n\ntest "take" {\n    provide { Fresh } {\n        let i = TestItem { stock: 1 }.made()\n        assert i.http_take().status() == 200 && i.now().stock == 0\n        %s\n    }\n}\n' "$1" >scenarios_tests.blood; }
 scenario 'assert i.http_take().status() == 409'
 want 0 "cyanblood check: ok (1 scenario over HTTP and PostgreSQL; the server started and answered GET /items 200)" "$cyanblood" check
-printf '#!/bin/sh\n[ "$1" = run ] && { echo "boom"; exit 1; }\nexec "$HOME/.blood/bin/blood" "$@"\n' >"$tmp/no-run" && chmod +x "$tmp/no-run"
+printf '#!/bin/sh\n[ "$1" = run ] && { echo "boom"; exit 1; }\nexec "%s" "$@"\n' "${BLOOD:-$HOME/.blood/bin/blood}" >"$tmp/no-run" && chmod +x "$tmp/no-run"
 want 1 "the tests pass, but the server does not start" env BLOOD="$tmp/no-run" "$cyanblood" check
 scenario 'assert i.http_take().status() == 200'
 want 1 "409 != 200" "$cyanblood" check

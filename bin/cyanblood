@@ -1118,7 +1118,7 @@ def read_lock(text):
     return lock
 
 
-def migrate(resources, lock, keys):
+def migrate(resources, lock, keys, accounts=False):
     """Appends migrations for what is new, refuses what could lose or break stored rows."""
     tables, migrations = dict(lock["tables"]), list(lock["migrations"])
     gone = set(tables) - {r["table"] for r in resources}
@@ -1134,6 +1134,10 @@ def migrate(resources, lock, keys):
             migrations.append({"name": f"create_{table}", "up": up})
         for name, was in (old or {}).items():
             now = shape.get(name)
+            if now is None and name == OWNER["name"] and accounts:
+                # Every row has owner 0 there: the column stays, and new rows get the same.
+                migrations.append({"name": f"drop_owner_{table}", "up": f"ALTER TABLE {table} ALTER COLUMN owner_id SET DEFAULT 0"})
+                continue
             need(now, f"{table}.{name} removed or renamed: that drops data. Put it back")
             need(all(was[k] == now[k] for k in ("type", "required", "unique")) and set(was["args"]) <= set(now["args"]),
                  f"{table}.{name} changed in a way stored rows may not fit (type, required, unique, ref target or an enum value removed). Put it back or add a new field")
@@ -3576,8 +3580,9 @@ def plan(spec, lock, files):
     clash = {r["table"] + end for r in kept for end in ("", "_table")} & {r["table"] for r in resources} or [r["table"] for r in kept if [x["table"] for x in kept].count(r["table"]) > 1]
     need(not clash, f"{kept and kept[0]['at']}: two structs have the table {', '.join(sorted(clash))}")
     # The module gives every caller id 0, so every account would be the same owner.
-    shared_id = next((r for r in resources if r["owner"]), None) if "fn principal(" in modules.get("gen/use_access.blood", "") else None
-    need(not shared_id, f"{shared_id and shared_id['P']}: owner does not keep accounts apart with //@use (every caller has id 0): drop owner and write the table in SQL with a row level security policy (llms/modules.md)")
+    accounts = "gen/use_access.blood" in modules
+    owned = next((r["P"] for r in resources if r["owner"]), None) if accounts else None
+    need(not owned, f"{owned}: //@use refuses owner, which would not keep accounts apart. Drop owner and every account reads and changes these rows; rows of one account go in your own SQL (llms/modules.md)")
     owner_type = caller_type(production) if hook else "i64"
     need(owner_type == "i64" or not resources, f"{hook and hook['at']}: Principal.id is {owner_type}, and {resources and resources[0]['P']} is a table of cyanblood, which keeps an i64: use id: i64, or only tables with existing:")
     users = [users_table(roles)] if roles else []
@@ -3588,7 +3593,7 @@ def plan(spec, lock, files):
     made = [m["name"] for m in lock["migrations"]]
     taken = "create_vein_idempotency_keys" in made or "create_idempotency_keys" not in made and any(re.search(r"\bidempotency_keys\b", text) for text in scripts.values())
     keys = "vein_idempotency_keys" if taken else "idempotency_keys"
-    new = seal(migrate(users + resources, lock, keys))
+    new = seal(migrate(users + resources, lock, keys, accounts))
     attach_rules(resources, sources)
     auth = any(r["auth"] for r in users + resources)
     # With users or authenticate, each request provides its own Caller and resource layer.
@@ -4452,6 +4457,11 @@ fn refusal(why: Stop) -> http.Response {
     owned = base.replace("products\n", "products owner\n", 1)
     assert refused(owned, {"a.blood": used}), "owner with the id 0 of the access module"
     assert not refused(owned.replace(" owner", ""), {"a.blood": used}), "the same table without owner"
+    mine = "namespace app\npub struct Principal { id: i64, db: Vec<(str, str)> }\npub fn authenticate(req: http.Request) -> Result<Principal, http.Response> { .Err(http.Response.status(401)) }\n"
+    locked = run(owned, {"a.blood": mine})
+    assert refused(owned.replace(" owner", ""), locked), "owner dropped without //@use"
+    moved = run(owned.replace(" owner", ""), {**locked, "a.blood": used})
+    assert "ALTER TABLE products ALTER COLUMN owner_id SET DEFAULT 0" in moved["gen/migrations.blood"], "an app that already ran with owner has no way out"
     def model(text, app="", spec_files={"migrations/1.sql": "CREATE TABLE t(id INT);"}):
         return run(None, {**spec_files, "model.blood": "namespace app.model\n" + text, "a.blood": "namespace app\n" + app})
     inputs = "@derive(Input) @Input(lenient: %s) pub struct Extra { %s }\n"

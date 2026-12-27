@@ -1,0 +1,5 @@
+namespace app
+
+pub fn Ticket.before_reopen(old: Ticket) needs { sql.Db } fails { Refused } {
+    let _ = Ticket.add_opens(old.id, 1)?
+}

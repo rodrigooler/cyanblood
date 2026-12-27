@@ -126,6 +126,14 @@ fn route_of(req: http.Request) -> (str, Access) { declared_route(req) ?? ("/*", 
 
 fn account_of(owner: str) -> str { if owner.starts_with("account:") { owner["account:".len()..].clone() } else { owner.clone() } }
 
+/// Caller.id() is 0 for every account: the Idempotency-Keys of the model tables are kept under this number instead.
+fn key_space(owner: str) -> i64 {
+    let digest = std.crypto.sha256(owner)
+    let number = 0i64
+    for i in 0..7 { number = number * 256 + digest[i].to_i64() }
+    number
+}
+
 /// A user the request proved by a password or a token, acting for its account from the same address.
 fn as_user(owner: str, user_id: str) -> Principal needs { Caller } { Principal { owner: owner.clone(), actor: "user:$user_id", environment: "live", ..Caller.principal() } }
 

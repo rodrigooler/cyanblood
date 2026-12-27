@@ -2992,7 +2992,7 @@ def action_file(r, a, needs, settle):
     # A state change says in from= what it accepts; anything else respects freeze.
     guards += "".join(f"    if {holds(r, z, 'old')} {{ fail Refused.Conflict }}\n" for z in r["freeze"] if z[0] is not f)
     common = {"P": a["P"], "R": r["P"], "name": a["name"], "action": a["action"], "table": r["table"], "resource": r["name"], "needs": needs,
-              "input": f"input: {a['P']}, " * has, "last": f", input: {a['P']}" * has, "pass": ", input" * has, "caller": "Caller.id()" if "Caller" in needs else "0", **settle}
+              "input": f"input: {a['P']}, " * has, "last": f", input: {a['P']}" * has, "pass": ", input" * has, "caller": r["caller"] if "Caller" in needs else "0", **settle}
     checks = "".join(map(check, a["fields"]))
     before = when(r, f"before_{a['action']}", "old" + common["pass"])
     out = "".join(enum_file(a, x) for x in a["fields"] if x["type"] == "enum")
@@ -3039,9 +3039,9 @@ def resource_file(r, needs, roles=(), own_sql=False):
     pure = "".join(fill(PURE, fn=n, name=r["name"], P=r["P"], ask="?" * rule["fails"], returns=f" -> {blood_type(r, field_of(r, n[8:])).split(' =')[0]}" if n.startswith("compute_") else "")
                    for n, rule in rules.items() if is_pure(n, rule))
     computes = "".join(f"    let {f['name']} = {ask(r, 'compute_' + f['name'], 'input')}\n{check(f, f['name'])}" for f in computed)
-    caller = "Caller.id()" if "Caller" in needs else "0"
+    caller = r["caller"] if "Caller" in needs else "0"
     stored = {"names": ", ".join(["owner_id"] * r["owner"] + names), "values": ", ".join(["${Caller.id()}"] * r["owner"] + list(values.values()))}
-    once = fill(ONCE_ONLY if whole_create else ONCE, P=r["P"], name=r["name"], table=r["table"], needs=needs, caller=caller, caller_sql="${Caller.id()}" if caller != "0" else "0", once_param="key: str" if needs_key(r) else "given: Option<str>",
+    once = fill(ONCE_ONLY if whole_create else ONCE, P=r["P"], name=r["name"], table=r["table"], needs=needs, caller=caller, caller_sql=f"${{{caller}}}" if caller != "0" else "0", once_param="key: str" if needs_key(r) else "given: Option<str>",
                 no_key="" if needs_key(r) else f"    let .Some(key) = given else {{ return create_{r['name']}(input, .None)? }}\n", **stored)
     write = {"P": r["P"], "name": r["name"], "table": r["table"], "needs": needs, "scope": scope, "frozen": frozen, "own_refs": own_refs, "computed": computes, **settle,
              "sets": ", ".join(f"{n} = {v}" for n, v in values.items() if n not in [f["name"] for f in fields if "start" in f])}
@@ -3595,6 +3595,9 @@ def plan(spec, lock, files):
     keys = "vein_idempotency_keys" if taken else "idempotency_keys"
     new = seal(migrate(users + resources, lock, keys, accounts))
     attach_rules(resources, sources)
+    for r in resources:
+        # Every account is caller 0 under the access module: its keys go under a number of its own.
+        r["caller"] = "key_space(Caller.principal().owner)" if accounts else "Caller.id()"
     auth = any(r["auth"] for r in users + resources)
     # With users or authenticate, each request provides its own Caller and resource layer.
     shared = users or ([] if hook else resources)
@@ -4457,6 +4460,8 @@ fn refusal(why: Stop) -> http.Response {
     owned = base.replace("products\n", "products owner\n", 1)
     assert refused(owned, {"a.blood": used}), "owner with the id 0 of the access module"
     assert not refused(owned.replace(" owner", ""), {"a.blood": used}), "the same table without owner"
+    keyed = run(base, {"a.blood": used})["gen/products.blood"]
+    assert "key_space(Caller.principal().owner)" in keyed and "Caller.id()" not in keyed, "accounts share their keys"
     mine = "namespace app\npub struct Principal { id: i64, db: Vec<(str, str)> }\npub fn authenticate(req: http.Request) -> Result<Principal, http.Response> { .Err(http.Response.status(401)) }\n"
     locked = run(owned, {"a.blood": mine})
     assert refused(owned.replace(" owner", ""), locked), "owner dropped without //@use"

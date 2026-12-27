@@ -138,6 +138,7 @@ fn write_note(req: http.Request) -> (u16, std.json.Value) needs { sql.Db, Caller
 - `roles`: who may call; `apiKey` lets keys in. `scopes`: what a key needs, `console_only` for people only, `none` for no scope. `public: true`: no sign-in, with `roles: ""`. `unenrolled: true`: open before the second factor is on. `sandbox: true`: test keys may call.
 - A browser sends the cookie and, on a write, `X-CSRF-Token` with the `csrf_token` of `/v1/auth/session`. A key goes in `X-API-Key`.
 - `Caller.principal()` has `owner` (`account:<id>`), `actor`, `role`, `environment` (`live` or `test`), `ip`, `request_id`.
+- Every account reads and changes the tables of `model.blood`: they get no policy, and `owner` is refused on them. `Caller.id()` is 0 for everyone. Put rows that belong to an account in your own SQL.
 - Isolate your own tables, and no query needs a condition on the owner:
 
 ```sql

@@ -2,6 +2,10 @@
 
 Every change that reaches an app gets an entry here, newest first, with the steps an app needs. `check.sh` fails when `bin/`, `modules/`, `template/` or `fmt/` changed and this file did not. The log starts after `81dc416`, at #7.
 
+## 2026-12-27: each `//@use` account has its own `Idempotency-Key`s (#21)
+
+Two accounts that sent the same key to the same `model.blood` table collided: the second got the first one's answer, or a 409, and wrote nothing. Upgrade: nothing to do for the generated routes. A retry of a request made before the upgrade is not found again and runs once more: stop the old instances before starting the new ones and let in-flight retries finish first. A revert does the same to requests made since the upgrade. Code of yours that calls the generated `replay(...)` or `answering(...)` with `Caller.id()` passes `key_space(Caller.principal().owner)` instead.
+
 ## 2026-12-27: `owner` is refused in a `//@use` app (#20)
 
 `owner: true` did not keep accounts apart there: every caller had id 0, so each account read the rows of all. Upgrade: nothing to do unless `cyanblood check` now refuses a table. Then treat its rows as read and changed by every account: drop `owner` from it (the migration keeps the rows, open to every account: rows that your own `authenticate` kept apart become shared, so move those out first), and put what belongs to one account in a table of your SQL with an account column and a row level security policy. `Caller.id()` is 0 there too: use `Caller.principal().owner`.

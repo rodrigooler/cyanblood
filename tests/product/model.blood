@@ -1,0 +1,11 @@
+// A table of the model next to the ready parts: every account reads it, and keeps its own Idempotency-Keys.
+namespace app.model
+
+@derive(Table) @Table(key: true)
+pub struct Ticket {
+    title: str,
+    opens: i64 = 0,
+}
+
+@derive(Action)
+pub struct ReopenTicket {}

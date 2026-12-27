@@ -298,3 +298,22 @@ fn broken_before_audit() needs { sql.Db, Caller, std.sys.Env, std.sys.Stdio } fa
         audit("note.read", "note:1", .Null)?
     }
 }
+
+test "two accounts may use the same Idempotency-Key" {
+    provide { Fresh } {
+        let ana = signed_up("ana@shop.test")
+        let eve = signed_up("eve@other.test")
+        let made = TestTicket { title: "same", by: ana.clone() }.call().key("k")
+        let other = TestTicket { title: "same", by: eve.clone() }.call().key("k")
+        assert made.status() == 201 && other.status() == 201 && count(sql"SELECT count(*) FROM tickets") == 2
+        assert made.status() == 201 && count(sql"SELECT count(*) FROM tickets") == 2
+        assert sent("/tickets/1/reopen", "", with_key(ana)).starts_with("200") && sent("/tickets/1/reopen", "", with_key(eve)).starts_with("200")
+        assert count(sql"SELECT opens FROM tickets WHERE id = 1") == 2
+    }
+}
+
+fn with_key(by: Vec<(str, str)>) -> Vec<(str, str)> {
+    let headers = by.clone()
+    headers.push(("Idempotency-Key", "r"))
+    headers
+}

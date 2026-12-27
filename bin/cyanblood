@@ -3575,6 +3575,9 @@ def plan(spec, lock, files):
     need(not kept or scripts, f"{kept and kept[0]['at']}: cyanblood check needs the SQL that makes this table: put it in migrations/")
     clash = {r["table"] + end for r in kept for end in ("", "_table")} & {r["table"] for r in resources} or [r["table"] for r in kept if [x["table"] for x in kept].count(r["table"]) > 1]
     need(not clash, f"{kept and kept[0]['at']}: two structs have the table {', '.join(sorted(clash))}")
+    # The module gives every caller id 0, so every account would be the same owner.
+    shared_id = next((r for r in resources if r["owner"]), None) if "fn principal(" in modules.get("gen/use_access.blood", "") else None
+    need(not shared_id, f"{shared_id and shared_id['P']}: owner does not keep accounts apart with //@use (every caller has id 0): drop owner and write the table in SQL with a row level security policy (llms/modules.md)")
     owner_type = caller_type(production) if hook else "i64"
     need(owner_type == "i64" or not resources, f"{hook and hook['at']}: Principal.id is {owner_type}, and {resources and resources[0]['P']} is a table of cyanblood, which keeps an i64: use id: i64, or only tables with existing:")
     users = [users_table(roles)] if roles else []
@@ -4445,6 +4448,10 @@ fn refusal(why: Stop) -> http.Response {
     rows = run(base, {"a.blood": 'namespace app\n//@use kit\n\n@derive(sql.Row, std.Json)\nstruct T {\n    id: i64,\n    // when\n    created_at: str,\n    @sql.Row(column: "due_on") due: Option<str>,\n}\n\nfn f() -> sql.Query { cols<T>() }'})["gen/columns.blood"]
     assert 'impl Columns for T {' in rows and '\\"id\\", to_char(\\"created_at\\" AT TIME ZONE' in rows and '\\"due_on\\"::text AS \\"due_on\\""' in rows and "gen/columns.blood" not in mine
     assert refused(base, {"a.blood": "namespace app\n//@use kit\nfn f() -> sql.Query { cols<Gone>() }"}), "cols<T>() of no row struct"
+    used = "namespace app\n//@use keys\n"
+    owned = base.replace("products\n", "products owner\n", 1)
+    assert refused(owned, {"a.blood": used}), "owner with the id 0 of the access module"
+    assert not refused(owned.replace(" owner", ""), {"a.blood": used}), "the same table without owner"
     def model(text, app="", spec_files={"migrations/1.sql": "CREATE TABLE t(id INT);"}):
         return run(None, {**spec_files, "model.blood": "namespace app.model\n" + text, "a.blood": "namespace app\n" + app})
     inputs = "@derive(Input) @Input(lenient: %s) pub struct Extra { %s }\n"

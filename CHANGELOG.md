@@ -4,7 +4,7 @@ Every change that reaches an app gets an entry here, newest first, with the step
 
 ## 2026-12-27: each `//@use` account has its own `Idempotency-Key`s (#21)
 
-Two accounts that sent the same key to the same `model.blood` table collided: the second got the first one's answer, or a 409, and wrote nothing. Upgrade: nothing to do for the generated routes. A retry of a request made before the upgrade is not found again and runs once more, so let in-flight retries finish first. Code of yours that calls the generated `replay(...)` or `answering(...)` with `Caller.id()` passes `key_space(Caller.principal().owner)` instead.
+Two accounts that sent the same key to the same `model.blood` table collided: the second got the first one's answer, or a 409, and wrote nothing. Upgrade: nothing to do for the generated routes. A retry of a request made before the upgrade is not found again and runs once more: stop the old instances before starting the new ones and let in-flight retries finish first. A revert does the same to requests made since the upgrade. Code of yours that calls the generated `replay(...)` or `answering(...)` with `Caller.id()` passes `key_space(Caller.principal().owner)` instead.
 
 ## 2026-12-27: `owner` is refused in a `//@use` app (#20)
 

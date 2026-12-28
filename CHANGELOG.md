@@ -2,6 +2,10 @@
 
 Every change that reaches an app gets an entry here, newest first, with the steps an app needs. `check.sh` fails when `bin/`, `modules/`, `template/` or `fmt/` changed and this file did not. The log starts after `81dc416`, at #7.
 
+## 2026-12-28: Blood 0.0.26 (#23)
+
+Upgrade: `blood toolchain install 0.0.26 && blood toolchain default 0.0.26`, then `blood pkg update` in the app. Name 0.0.26 wherever the app pins the compiler (Dockerfile, CI, runbooks). Run `blood rewrite --to 0.0.26 --from 0.0.24 --allow-dirty` in the app and apply what it lists with `--apply`. By hand, in the app's own `.blood` files: a pattern `{ CONST }` now binds a new local instead of comparing with the constant, and not every case is an error: write `{ CONST: CONST }`. Search (hits inside strings and code blocks are fine): `grep -rnE '[{,] *[A-Z][A-Z0-9_]+ *[,}]' --include='*.blood' --exclude-dir=gen .` The default is for the whole machine: `blood toolchain default 0.0.24` again before building an app still on 0.0.24.
+
 ## 2026-12-27: each `//@use` account has its own `Idempotency-Key`s (#21)
 
 Two accounts that sent the same key to the same `model.blood` table collided: the second got the first one's answer, or a 409, and wrote nothing. Upgrade: nothing to do for the generated routes. A retry of a request made before the upgrade is not found again and runs once more: stop the old instances before starting the new ones and let in-flight retries finish first. A revert does the same to requests made since the upgrade. Code of yours that calls the generated `replay(...)` or `answering(...)` with `Caller.id()` passes `key_space(Caller.principal().owner)` instead.

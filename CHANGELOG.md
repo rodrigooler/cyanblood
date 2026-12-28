@@ -4,7 +4,7 @@ Every change that reaches an app gets an entry here, newest first, with the step
 
 ## 2026-12-28: Blood 0.0.26 (#23)
 
-Upgrade: `blood toolchain install 0.0.26 && blood toolchain default 0.0.26`, then `blood pkg update` in the app. Name 0.0.26 wherever the app pins the compiler (Dockerfile, CI, runbooks). Run `blood rewrite --to 0.0.26 --from 0.0.24 --allow-dirty` in the app and apply what it lists with `--apply`. By hand, in the app's own `.blood` files: a pattern `{ CONST }` now binds a new local instead of comparing with the constant, and not every case is an error: write `{ CONST: CONST }`. The default is for the whole machine: `blood toolchain default 0.0.24` again before building an app still on 0.0.24.
+Upgrade: `blood toolchain install 0.0.26 && blood toolchain default 0.0.26`, then `blood pkg update` in the app. Name 0.0.26 wherever the app pins the compiler (Dockerfile, CI, runbooks). Run `blood rewrite --to 0.0.26 --from 0.0.24 --allow-dirty` in the app and apply what it lists with `--apply`. By hand, in the app's own `.blood` files: a pattern `{ CONST }` now binds a new local instead of comparing with the constant, and not every case is an error: write `{ CONST: CONST }`. Search (hits inside strings and code blocks are fine): `grep -rnE '[{,] *[A-Z][A-Z0-9_]+ *[,}]' --include='*.blood' --exclude-dir=gen .` The default is for the whole machine: `blood toolchain default 0.0.24` again before building an app still on 0.0.24.
 
 ## 2026-12-27: each `//@use` account has its own `Idempotency-Key`s (#21)
 

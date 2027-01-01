@@ -4,7 +4,7 @@ Every change that reaches an app gets an entry here, newest first, with the step
 
 ## 2027-01-01: Blood 0.0.30, breaking
 
-The server now does TLS and crypto with AWS-LC (`crypto.awslc`, `tls.awslc`). Blood's pure-Blood backends (`crypto.Unaudited`, `tls.Unaudited`) are only for tests. The first build of a target downloads the AWS-LC archive from `anoma.ly` (`blood pkg fetch` gets it ahead of time); `linux-*-musl`, `windows-arm64` and `wasm32` have none.
+The server now does TLS and crypto with AWS-LC (`crypto.awslc`, `tls.awslc`); AWS-LC is audited, Blood's wrapper around it is not. Blood's pure-Blood backends (`crypto.Unaudited`, `tls.Unaudited`) are only for tests. The first build of a target downloads the AWS-LC archive from `anoma.ly` (`blood pkg fetch` gets it ahead of time); `linux-*-musl`, `windows-arm64` and `wasm32` have none.
 
 Upgrade:
 1. `blood toolchain install 0.0.30 && blood toolchain default 0.0.30` (the default is for the whole machine: set it back before building an app still on 0.0.26), or prefix every command below with `BLOOD_TOOLCHAIN=0.0.30`.

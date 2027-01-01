@@ -25,7 +25,7 @@ Start over, only if the app never ran outside `cyanblood check` and `cyanblood d
 
 For what tables and rules cannot say. All of it is optional, and so is every `model.blood` once there are routes or SQL of your own.
 
-**Routes**: an `http.Api` service in any file, with one layer. `XLive` answers only an authenticated caller (`UserRole` or `authenticate`), `XPublic` answers anyone. A layer may need `sql.Db`, `Caller` (not in `Public`), `std.tasks.Tasks` (for `fork`, only in a `fn` outside the layer) and `std.sys.` `Clock Dns Env Fs Net Poll Process Random Stdio TlsRoots`; provide anything else inside the function.
+**Routes**: an `http.Api` service in any file, with one layer. `XLive` answers only an authenticated caller (`UserRole` or `authenticate`), `XPublic` answers anyone. A layer may need `sql.Db`, `Caller` (not in `Public`), `std.tasks.Tasks` (for `fork`, only in a `fn` outside the layer) and `std.sys.` `Clock Dns Env Fs Net Poll Process Random Stdio TlsRoots`, plus `tls.Tls` and `crypto.Crypto`; provide anything else inside the function.
 
 ```blood
 @derive(http.Api) @http.Api(prefix: "/v1/api-keys")

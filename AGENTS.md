@@ -9,4 +9,4 @@ Business apps in Blood (pre-alpha) with only the business written: the app holds
 - Change the generator in `bin/cyanblood` (python standard library only): the Blood templates there, never their output. `cyanblood fmt` is written in Blood, in `fmt/`. The generated server must stay as fast and as small as the same API written by hand: open no transaction that protects nothing.
 - `./check.sh` is the gate: `bin/cyanblood selftest`, every app in `tests/`, and `tests/cli.sh` (an app made by `cyanblood new`). Done means it passes.
 - `tests/*/model.blood` together use every feature: extend them with yours. `tests/demo` is the smallest app.
-- Never production, never real money: Blood is pre-alpha. The server uses AWS-LC for TLS and the crypto providers, but `modules/` call `std.crypto`, which is unaudited.
+- Never production, never real money: Blood is pre-alpha. The server uses AWS-LC for TLS and the crypto providers (AWS-LC is audited, Blood's wrapper around it is not), and `modules/` call `std.crypto`, which is unaudited.

@@ -155,7 +155,7 @@ struct HookCall { id: i64, attempts: i64, url: str, signature: str, body: str, r
 
 /// Sends due webhooks. Run it every minute; overlapping runs are safe, a claimed row is leased for 5 minutes.
 /// DATABASE_URL is a login that sees every account, as for every job.
-pub fn job_webhooks_deliver(args: Vec<str>) -> u8 needs { sql.Db, std.tasks.Tasks, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio } {
+pub fn job_webhooks_deliver(args: Vec<str>) -> u8 needs { sql.Db, std.tasks.Tasks, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto, std.sys.Stdio } {
     if !keys_ready() { return 1 }
     let _ = args
     let claimed = try sql"UPDATE webhook_deliveries d SET next_attempt_at = now() + interval '5 minutes' FROM webhook_endpoints e WHERE d.id IN (SELECT d2.id FROM webhook_deliveries d2 JOIN webhook_endpoints e2 ON e2.id = d2.endpoint_id AND e2.deleted_at IS NULL WHERE d2.status = 'pending' AND d2.next_attempt_at <= now() ORDER BY d2.next_attempt_at LIMIT 100 FOR UPDATE OF d2 SKIP LOCKED) AND e.id = d.endpoint_id RETURNING d.id AS id, d.owner AS owner, e.public_id AS endpoint, e.url AS url, coalesce(e.secret, '') AS secret, coalesce(e.secret_enc, '') AS secret_enc, coalesce(d.payload_enc, '') AS payload_enc, d.event_id AS event_id, d.attempts::bigint AS attempts, coalesce(d.request_id, '') AS request_id".query_as<DueHook>()
@@ -204,7 +204,7 @@ fn hook_call(row: DueHook) -> Result<HookCall, str> needs { sql.Db, std.sys.Env,
 fn hook_signature(secret: str, at: i64, body: str) -> str { "t=$at,v1=${mac_hex(secret, "$at.$body")}" }
 
 /// None: delivered. A receiver drops a repeated event id: a timeout after delivery means a resend.
-fn send_hook(call: HookCall, hosts: str, local: bool) -> Option<str> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots } {
+fn send_hook(call: HookCall, hosts: str, local: bool) -> Option<str> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto } {
     // The list may have shrunk since the endpoint was created.
     let url = allowed_url(call.url, hosts) ?? return .Some("host_not_allowed")
     let headers: Vec<(str, str)> = [("$SIGNATURE_HEADER", call.signature.clone())]

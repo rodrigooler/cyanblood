@@ -16,7 +16,7 @@ pub struct FetchOptions {
 }
 
 /// Err says why there is no answer. A status of 400 or more is an answer. Plain HTTP only to 127.0.0.1 unless plain_http; no private address but 127.0.0.1, with it too.
-fn fetch_url(url: str, move options: FetchOptions) -> Result<HttpReply, str> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots } {
+fn fetch_url(url: str, move options: FetchOptions) -> Result<HttpReply, str> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto } {
     let FetchOptions { headers, body, timeout_ms, connect_ms, max_bytes, redirects, plain_http } = move options
     let local = url.starts_with("http://127.0.0.1:") || url.starts_with("http://127.0.0.1/")
     let limit = http.ClientTimeout { connect_ms: std.num.min(connect_ms, timeout_ms), headers_ms: timeout_ms, total_ms: timeout_ms, idle_ms: timeout_ms }
@@ -52,10 +52,10 @@ fn fetch_sent(url: str, move body: Option<str>, sent: http.RequestOptions, max_b
 }
 
 /// None: no answer.
-fn fetch_get(url: str, move headers: Vec<(str, str)>, timeout_ms: u64) -> Option<HttpReply> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots } {
+fn fetch_get(url: str, move headers: Vec<(str, str)>, timeout_ms: u64) -> Option<HttpReply> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto } {
     fetch_url(url, FetchOptions { headers: move headers, timeout_ms }).ok()
 }
 
-fn fetch_post(url: str, body: str, move headers: Vec<(str, str)>, timeout_ms: u64) -> Option<HttpReply> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots } {
+fn fetch_post(url: str, body: str, move headers: Vec<(str, str)>, timeout_ms: u64) -> Option<HttpReply> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto } {
     fetch_url(url, FetchOptions { headers: move headers, body: .Some(body.clone()), timeout_ms }).ok()
 }

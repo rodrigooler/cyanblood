@@ -58,10 +58,10 @@ Hand-written routes, SQL migrations and custom authentication stay available for
 
 ## Install
 
-Requirements: Blood 0.0.26, Python 3.9 or newer (standard library only), and `pgboxdb` for the throwaway PostgreSQL databases of `cyanblood check` and `cyanblood dev`.
+Requirements: Blood 0.0.30 (on arm64 with Clang 18+ or Apple Clang 17+), Python 3.9 or newer (standard library only), and `pgboxdb` for the throwaway PostgreSQL databases of `cyanblood check` and `cyanblood dev`.
 
 ```sh
-blood toolchain install 0.0.26 && blood toolchain default 0.0.26
+blood toolchain install 0.0.30 && blood toolchain default 0.0.30
 git clone https://github.com/rodrigooler/cyanblood.git && cd cyanblood
 ln -s "$PWD/bin/cyanblood" ~/.local/bin/cyanblood
 ```

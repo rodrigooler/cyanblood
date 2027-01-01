@@ -118,12 +118,12 @@ test "a role that left the model reads nothing" {
     }
 }
 
-fn ninety_by(n: i64, pool: sql.pg.Pool, gate: VeinGate) -> i64 needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } {
+fn ninety_by(n: i64, pool: sql.pg.Pool, gate: VeinGate) -> i64 needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto } {
     provide { VeinGathered(pool, gate) } { (try sql"/* by key */ SELECT (90 / $n)::bigint".scalar<i64>()).ok() ?? -1 }
 }
 
 test "a lookup that fails breaks only its own request" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
+    provide { std.sys.Host, tls.Unaudited, crypto.Unaudited, std.tasks.PoolTasks } {
         let pool = scene_open(scene_url()?)?
         defer pool.close()
         let gate = VeinGate.new()

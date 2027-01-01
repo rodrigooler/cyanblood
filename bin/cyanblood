@@ -2118,7 +2118,7 @@ fn vein_ipv4(text: str) -> Option<u32> {
 }
 
 pub fn main() fails { std.NotFound, sql.Error, std.sys.IoError, http.RouteConflict, http.WorkerLimitExceeded } {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, crypto.awslc.Sys, crypto.awslc.Live, tls.awslc.Sys, tls.awslc.Live } {
         let url = std.sys.Env.var("DATABASE_URL") ?? fail std.NotFound {}
 %key%        let port = (try std.num.parse_u64(std.sys.Env.var("PORT") ?? "8080")).ok() ?? 0
         if port < 1 || port > 65535 { give_up("PORT must be a number from 1 to 65535") }
@@ -2146,9 +2146,9 @@ pub fn main() fails { std.NotFound, sql.Error, std.sys.IoError, http.RouteConfli
             let workers = http.WorkerPool.new(http.WorkerConfig { offload: limits, workers: std.num.min<u64>(%workers%, http.WorkerPool.max_workers()) })?
             defer workers.release()
             let routes = provide { %fixed_env%%layers%, Api.Http.App%wrap% } { http.compile_app()? }
-            scope {
-%background%                provide { VeinWorker(pool%gate_arg%, routes%key_arg%%env_arg%), http.SseHub.None } {
-                    let running = fork { workers.run() }
+            provide { VeinWorker(pool%gate_arg%, routes%key_arg%%env_arg%), http.SseHub.None } {
+                scope {
+%background%                    let running = fork { workers.run() }
                     defer std.tasks.Task.join_ok<()>(move running)
                     defer workers.close()
                     provide { VeinDoor(pool%gate_arg%, routes%key_arg%%env_arg%), http.Ticker.None, http.PipeLane.None, http.WorkerLane.FromPool(workers) } {
@@ -2284,7 +2284,7 @@ fn text_of(n: u64) -> str {
 %acting%
 // Every section rolls back.
 test "generated API" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, tls.Unaudited, crypto.Unaudited } {
         let pool = scene_open(scene_url()?)?
         defer pool.close()
         provide { sql.pg.Pooled(pool) } {
@@ -2465,7 +2465,7 @@ def attach_rules(resources, files):
 
 # What a request may use of the host: the services that the tasks of the tests can share, and Env, which they copy. Tasks is for fork and par_map.
 HOST_NAMES = "Clock Dns Env Fs Net Poll Process Random Stdio TlsRoots"
-HOST = ["std.tasks.Tasks", *("std.sys." + n for n in HOST_NAMES.split())]
+HOST = ["std.tasks.Tasks", "tls.Tls", "crypto.Crypto", *("std.sys." + n for n in HOST_NAMES.split())]
 
 
 def needs_of(head):
@@ -3722,7 +3722,7 @@ pub service Scene { fn url() -> str }
 pub bundle TestWorld = { Scene, sql.Db, std.test.Asserts, std.tasks.Tasks, %world% }
 
 /// The app with an empty database%signed_in%. Tests that provide it take turns.
-pub layer Fresh = { std.sys.Host, std.tasks.PoolTasks, FreshLive }
+pub layer Fresh = { std.sys.Host, tls.Unaudited, crypto.Unaudited, std.tasks.PoolTasks, FreshLive }
 
 pub layer FreshLive: Scene, sql.Db needs { %live% } fails { std.NotFound, sql.Error } {
     let to: str = scene_url()?
@@ -3910,7 +3910,7 @@ pub fn %P%.http_%action%(row: %P%%input%) -> TestCall needs { TestWorld } {
 }
 '''
 
-NET = "std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots"
+NET = "std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto"
 DB_CALLS = """    fn run(tx: sql.TxScope, kind: sql.BatchKind, s: str, params: [sql.Val], stmt_id: u64) -> sql.BatchOut
     fn run_batch(tx: sql.TxScope, ops: [sql.BatchOp]) -> Vec<sql.BatchOut>
     fn exec_script(s: str)

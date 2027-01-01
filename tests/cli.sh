@@ -241,7 +241,7 @@ fn one() -> http.Response needs { sql.Db } {
     match try sql"SELECT 1::bigint".scalar<i64>() { .Ok(n) => http.Response.text(200, "$n"), .Err(_) => http.Response.text(503, "down") }
 }
 
-pub fn job_call(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots } {
+pub fn job_call(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto } {
     if args.len() < 2 { return 0 }
     let max = match args.len() { 2 => 16000000u64, _ => args[2].parse_u64() ?? 0u64 }
     match fetch_url(args[0].clone(), FetchOptions { timeout_ms: 2000, redirects: args[1] == "follow", max_bytes: max }) {

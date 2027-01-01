@@ -520,13 +520,13 @@ test "in production only the servers of INTERNAL_URLS are internal" {
     provide { std.sys.Env.Fixed(move env) } { assert is_internal("http://10.0.0.5:8090/read") && !is_internal("http://10.0.0.5:80901/read") && !is_internal("http://10.0.0.6:8090/read") && !is_internal("/read") }
 }
 
-pub layer WebOutside: Web needs { std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots } {
+pub layer WebOutside: Web needs { std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto } {
     fn get(url: str, headers: Vec<(str, str)>) -> Option<Fetched> { fetched(url, headers, .None, is_internal(url), 15000) }
     fn post(url: str, headers: Vec<(str, str)>, body: str) -> Option<Fetched> { fetched(url, headers, .Some(body.clone()), is_internal(url), 15000) }
     fn within(limit_ms: u64, url: str, headers: Vec<(str, str)>, body: Option<str>) -> Option<Fetched> { fetched(url, headers, body, is_internal(url), limit_ms) }
 }
 
-fn fetched(url: str, headers: Vec<(str, str)>, body: Option<str>, local: bool, limit_ms: u64) -> Option<Fetched> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots } {
+fn fetched(url: str, headers: Vec<(str, str)>, body: Option<str>, local: bool, limit_ms: u64) -> Option<Fetched> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto } {
     let options = http.RequestOptions { headers: headers.clone(), timeout: .Some(http.ClientTimeout { connect_ms: std.num.min(5000u64, limit_ms), headers_ms: limit_ms, total_ms: limit_ms, idle_ms: limit_ms }), max_response_bytes: .Some(4000000) }
     let done = provide { http.DnsLookup, http.ClientFetch(http.ClientFetchConfig { allow_http: local, allow_private_ips: local }) } {
         match body {

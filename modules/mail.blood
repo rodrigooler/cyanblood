@@ -55,7 +55,7 @@ struct Mail { from: str, subject: str, html: str, text: str }
 struct DueMail { id: i64, token: str, owner: str, send_key: str, recipient: str, payload_enc: str, rendered_enc: str, attempts: i64, request_id: str }
 
 /// Sends due transactional e-mails. Run it every minute; overlapping runs are safe, a claimed row is leased for 5 minutes.
-pub fn job_emails_send(args: Vec<str>) -> u8 needs { sql.Db, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio } {
+pub fn job_emails_send(args: Vec<str>) -> u8 needs { sql.Db, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto, std.sys.Stdio } {
     let _ = args
     if !keys_ready() { return 1 }
     let sender = match mail_sender() {

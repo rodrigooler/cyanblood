@@ -2118,7 +2118,7 @@ fn vein_ipv4(text: str) -> Option<u32> {
 }
 
 pub fn main() fails { std.NotFound, sql.Error, std.sys.IoError, http.RouteConflict, http.WorkerLimitExceeded } {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, crypto.awslc.Sys, crypto.awslc.Live, tls.awslc.Sys, tls.awslc.Live } {
         let url = std.sys.Env.var("DATABASE_URL") ?? fail std.NotFound {}
 %key%        let port = (try std.num.parse_u64(std.sys.Env.var("PORT") ?? "8080")).ok() ?? 0
         if port < 1 || port > 65535 { give_up("PORT must be a number from 1 to 65535") }
@@ -2146,9 +2146,9 @@ pub fn main() fails { std.NotFound, sql.Error, std.sys.IoError, http.RouteConfli
             let workers = http.WorkerPool.new(http.WorkerConfig { offload: limits, workers: std.num.min<u64>(%workers%, http.WorkerPool.max_workers()) })?
             defer workers.release()
             let routes = provide { %fixed_env%%layers%, Api.Http.App%wrap% } { http.compile_app()? }
-            scope {
-%background%                provide { VeinWorker(pool%gate_arg%, routes%key_arg%%env_arg%), http.SseHub.None } {
-                    let running = fork { workers.run() }
+            provide { VeinWorker(pool%gate_arg%, routes%key_arg%%env_arg%), http.SseHub.None } {
+                scope {
+%background%                    let running = fork { workers.run() }
                     defer std.tasks.Task.join_ok<()>(move running)
                     defer workers.close()
                     provide { VeinDoor(pool%gate_arg%, routes%key_arg%%env_arg%), http.Ticker.None, http.PipeLane.None, http.WorkerLane.FromPool(workers) } {
@@ -2284,7 +2284,7 @@ fn text_of(n: u64) -> str {
 %acting%
 // Every section rolls back.
 test "generated API" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, tls.Unaudited, crypto.Unaudited } {
         let pool = scene_open(scene_url()?)?
         defer pool.close()
         provide { sql.pg.Pooled(pool) } {
@@ -2465,7 +2465,10 @@ def attach_rules(resources, files):
 
 # What a request may use of the host: the services that the tasks of the tests can share, and Env, which they copy. Tasks is for fork and par_map.
 HOST_NAMES = "Clock Dns Env Fs Net Poll Process Random Stdio TlsRoots"
-HOST = ["std.tasks.Tasks", *("std.sys." + n for n in HOST_NAMES.split())]
+HOST = ["std.tasks.Tasks", "tls.Tls", "crypto.Crypto", *("std.sys." + n for n in HOST_NAMES.split())]
+
+
+HOST_SAID = f"std.tasks.Tasks, tls.Tls, crypto.Crypto and std.sys.{HOST_NAMES}"
 
 
 def needs_of(head):
@@ -2489,7 +2492,7 @@ def own_routes(files, once=()):
             need(len(found) == 1, f"{at}: write one layer for {S}: {S}Live asks who the caller is, {S}Public answers anyone")
             kind, needs = found[0]
             wrong = [n for n in needs if n not in ("sql.Db", "Caller", *once, *HOST)]
-            need(not wrong, f"{at}: {S}{kind} needs {', '.join(wrong)}: only sql.Db, Caller, std.tasks.Tasks and std.sys.{HOST_NAMES} come from cyanblood, provide the others inside")
+            need(not wrong, f"{at}: {S}{kind} needs {', '.join(wrong)}: only sql.Db, Caller, {HOST_SAID} come from cyanblood, provide the others inside")
             routes.append({"at": at, "S": S, "layer": S + kind, "public": kind == "Public", "needs": needs})
     return routes
 
@@ -2735,7 +2738,7 @@ def cached_file(files):
             need([t for _, t in wanted] == [t for _, t in params] and says in ("str", "i64", "u64"), f"{stamp and stamp['at']}: {args.get('stamp')} takes the parameters of {name} and returns a str, i64 or u64")
             needs = needs_of(f["head"]) + (needs_of(stamp["head"]) if stamp else [])
             need("Caller" not in needs, f"{f['at']}: {name} needs Caller, and a kept value goes to every caller: take what it asks of the caller as a parameter")
-            scoped = [n for n in needs if n != "Cached" and not n.startswith("std.sys.")]
+            scoped = [n for n in needs if n not in ("Cached", "tls.Tls", "crypto.Crypto") and not n.startswith("std.sys.")]
             need(not scoped or "shared" in args or not gives_settings(files), f"{f['at']}: {name} needs {', '.join(scoped)}, and this app gives the database settings of the caller (db of Principal, DbAs): the first caller's row level security would decide what everybody reads. When the rows are the same for all, end the line with , shared: true")
             fails = list(dict.fromkeys(fails + stamp_fails))
             needs = ["Cached"] + sorted({*needs, *["std.sys.Clock"] * ("seconds" in args)} - {"Cached"}, key=lambda n: (n != "sql.Db", n))
@@ -2819,7 +2822,7 @@ def declared_routes(files, once=(), inputs=(), lenient=()):
                 if n in ("sql.Db", "Caller", *once, *HOST):
                     needs.append(n)
                     continue
-                need(len(layers.get(n, [])) == 1, f"{f['at']}: {name} needs {n}: cyanblood provides sql.Db, Caller, std.tasks.Tasks, std.sys.{HOST_NAMES}, and a service of yours that has exactly one layer without parameters")
+                need(len(layers.get(n, [])) == 1, f"{f['at']}: {name} needs {n}: cyanblood provides sql.Db, Caller, std.tasks.Tasks, tls.Tls, crypto.Crypto, std.sys.{HOST_NAMES}, and a service of yours that has exactly one layer without parameters")
                 provided.append(layers[n][0][0])
                 needs += layers[n][0][1]
             wrong = [n for n in needs if n not in ("sql.Db", "Caller", *once, *HOST)]
@@ -2885,7 +2888,7 @@ def app_layers(files):
             at, needs = f"{path}:{text.count(chr(10), 0, m.start()) + 1}", needs_of(m[0])
             if m[1]:
                 wrong = [n for n in needs if n not in ("sql.Db", *HOST)]
-                need(not wrong, f"{at}: {m[1]}Once needs {', '.join(wrong)}: only sql.Db, std.tasks.Tasks and std.sys.{HOST_NAMES} come from cyanblood, provide the others inside")
+                need(not wrong, f"{at}: {m[1]}Once needs {', '.join(wrong)}: only sql.Db, {HOST_SAID} come from cyanblood, provide the others inside")
                 once.append({"S": m[1], "needs": needs})
             else:
                 need(not around, f"{at}: AppAround is written twice")
@@ -2894,7 +2897,7 @@ def app_layers(files):
         known = ("http.App", "sql.Db", *(o["S"] for o in once), *HOST)
         wrong = [n for n in around["needs"] if n not in known]
         need("http.App" in around["needs"], f"{around['at']}: AppAround needs http.App, the app that it wraps")
-        need(not wrong, f"{around['at']}: AppAround needs {', '.join(wrong)}: only http.App, sql.Db, your Once services, std.tasks.Tasks and std.sys.{HOST_NAMES} come from cyanblood")
+        need(not wrong, f"{around['at']}: AppAround needs {', '.join(wrong)}: only http.App, sql.Db, your Once services, {HOST_SAID} come from cyanblood")
     return once, around
 
 
@@ -3623,7 +3626,7 @@ def plan(spec, lock, files):
     mounts = [(r["table"], r["path"], r["S"], handler(r)) for r in users + resources] + [("own_" + snake(o["S"]), "/", o["S"], own_handler(o)) for o in own]
     asked = [n for needs in [o["needs"] for o in own] + [needs_of(hook["head"]) if hook else []] for n in needs]
     wrong = [n for n in asked if n not in ("sql.Db", "Caller", *shared_state, *HOST)]
-    need(not wrong, f"authenticate needs {', '.join(wrong)}: only sql.Db, std.tasks.Tasks and std.sys.{HOST_NAMES} come from cyanblood, provide the others inside")
+    need(not wrong, f"authenticate needs {', '.join(wrong)}: only sql.Db, {HOST_SAID} come from cyanblood, provide the others inside")
     system = sorted({n for n in asked if n in HOST})
     # What scene_send provides: a Once layer and AppAround use the host too, outside ApiLive.
     outside = sorted({n for x in once + [around] * bool(around) for n in x["needs"] if n in HOST} | set(system))
@@ -3659,7 +3662,7 @@ def plan(spec, lock, files):
     background = functions.get(("", "background"))
     for name, f in [*jobs.values(), *[("background", background)] * bool(background)]:
         wrong = [n for n in needs_of(f["head"]) if n not in ("sql.Db", "sql.pg.Pg", *shared_state, *HOST)]
-        need(not wrong, f"{f['at']}: {name} needs {', '.join(wrong)}: only sql.Db, sql.pg.Pg, std.tasks.Tasks, your Once services and std.sys.{HOST_NAMES} come from cyanblood, provide the others inside")
+        need(not wrong, f"{f['at']}: {name} needs {', '.join(wrong)}: only sql.Db, sql.pg.Pg, std.tasks.Tasks, your Once services, tls.Tls, crypto.Crypto and std.sys.{HOST_NAMES} come from cyanblood, provide the others inside")
         need(not f["fails"], f"{f['at']}: {name} has nobody to fail to: handle the error inside")
         if name != "background":
             need(re.match(r"\s*_?\w+\s*:\s*Vec<str>\s*,?\s*\)\s*->\s*u8\b", f["head"]), f"{f['at']}: write fn {name}(args: Vec<str>) -> u8, the exit code")
@@ -3673,7 +3676,7 @@ def plan(spec, lock, files):
     for name in boots:
         f = functions["", name]
         need(re.match(r"\s*\)\s*->\s*Option<str>", f["head"]) and not f["fails"] and set(needs_of(f["head"])) <= set(HOST[1:]),
-             f"{f['at']}: write fn {name}() -> Option<str> needs {{ std.sys.Env }}: why the server must not start, or None. Of the rest only std.sys.{HOST_NAMES} come from cyanblood")
+             f"{f['at']}: write fn {name}() -> Option<str> needs {{ std.sys.Env }}: why the server must not start, or None. Of the rest only tls.Tls, crypto.Crypto and std.sys.{HOST_NAMES} come from cyanblood")
     held = shared_state + sorted({*NET.split(", "), *outside})
     # A worker cannot share Env: each request gets a copy of the variables.
     env, one = "std.sys.Env" in outside, f"vein_answer(pool{', gate' * bool(resources)}, routes, mut req{', key' * auth})"
@@ -3722,7 +3725,7 @@ pub service Scene { fn url() -> str }
 pub bundle TestWorld = { Scene, sql.Db, std.test.Asserts, std.tasks.Tasks, %world% }
 
 /// The app with an empty database%signed_in%. Tests that provide it take turns.
-pub layer Fresh = { std.sys.Host, std.tasks.PoolTasks, FreshLive }
+pub layer Fresh = { std.sys.Host, tls.Unaudited, crypto.Unaudited, std.tasks.PoolTasks, FreshLive }
 
 pub layer FreshLive: Scene, sql.Db needs { %live% } fails { std.NotFound, sql.Error } {
     let to: str = scene_url()?
@@ -3910,7 +3913,7 @@ pub fn %P%.http_%action%(row: %P%%input%) -> TestCall needs { TestWorld } {
 }
 '''
 
-NET = "std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots"
+NET = "std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto"
 DB_CALLS = """    fn run(tx: sql.TxScope, kind: sql.BatchKind, s: str, params: [sql.Val], stmt_id: u64) -> sql.BatchOut
     fn run_batch(tx: sql.TxScope, ops: [sql.BatchOp]) -> Vec<sql.BatchOut>
     fn exec_script(s: str)
@@ -4265,6 +4268,8 @@ pub struct Link { token: str, email: str }
     caller = "namespace app\npub struct Principal { id: i64, db: Vec<(str, str)> }\npub fn authenticate(req: http.Request) -> Result<Principal, http.Response> needs { sql.Db } {\n    .Ok(Principal { id: 1, db: [] })\n}\n"
     told, pure = keeps.replace("stamp: moved", "stamp: moved, shared: true"), keeps.replace("needs { sql.Db }", "needs { std.sys.Fs }")
     assert not refused(base, {"a.blood": keeps, "auth.blood": caller}) and refused(base, {"a.blood": keeps.replace("stamp: moved", "stamp: moved, shared: false")})
+    web = pure.replace("std.sys.Fs }", "std.sys.Fs, tls.Tls, crypto.Crypto }")
+    assert web.count("tls.Tls") == 2 and not refused(base, {"a.blood": web, "auth.blood": caller.replace("db: [] }", "db: tenant(1) }")}), "TLS and crypto are not the caller's"
     for before, after in (("db: [] }", "db: tenant(1) }"), ("db: [] }", "db }"), ("db: [] }", "..who }"), ("    .Ok(", "    who.db = tenant(1)\n    .Ok("), ("    .Ok(", "    provide { DbAs(tenant(1)) } { }\n    .Ok("),
                           *(("    .Ok(", f"    {line}\n    .Ok(") for line in ("who.db.append_move(tenant(1))", "who.db.append_cloned(tenant(1))", "tenant(mut who.db, 1)", "std.mem.replace(mut who.db, tenant(1))", "let who = Me { id: 1, db }", "let Me { mut db, .. } = who", "let Me { db: mut mine, .. } = who", 'let said = "${tenant(mut who.db)}"', "let who = Me { id: 1, db: tenant(1) }", 'who.set("//", mut who.db)'))):
         assert before in caller and refused(base, {"a.blood": keeps, "auth.blood": caller.replace(before, after)}), f"kept across callers: {after}"

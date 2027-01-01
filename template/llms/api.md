@@ -25,7 +25,7 @@ Start over, only if the app never ran outside `cyanblood check` and `cyanblood d
 
 For what tables and rules cannot say. All of it is optional, and so is every `model.blood` once there are routes or SQL of your own.
 
-**Routes**: an `http.Api` service in any file, with one layer. `XLive` answers only an authenticated caller (`UserRole` or `authenticate`), `XPublic` answers anyone. A layer may need `sql.Db`, `Caller` (not in `Public`), `std.tasks.Tasks` (for `fork`, only in a `fn` outside the layer) and `std.sys.` `Clock Dns Env Fs Net Poll Process Random Stdio TlsRoots`; provide anything else inside the function.
+**Routes**: an `http.Api` service in any file, with one layer. `XLive` answers only an authenticated caller (`UserRole` or `authenticate`), `XPublic` answers anyone. A layer may need `sql.Db`, `Caller` (not in `Public`), `std.tasks.Tasks` (for `fork`, only in a `fn` outside the layer) and `std.sys.` `Clock Dns Env Fs Net Poll Process Random Stdio TlsRoots`, plus `tls.Tls` and `crypto.Crypto`; provide anything else inside the function.
 
 ```blood
 @derive(http.Api) @http.Api(prefix: "/v1/api-keys")
@@ -101,7 +101,7 @@ let input = signup_body(req) ?? return error_of(400, "invalid_json")   // None: 
 - A value of another type counts as absent, a body that is no object as an empty one, `Vec<str>` keeps the strings of an array, the last of two equal keys wins. A string arrives as sent, also blank or with a NUL, which PostgreSQL refuses.
 - `signup_of(value)` reads a `std.json.Value`. No `//@route` takes one as a parameter: take the `http.Request`.
 
-A HTTP call: need `std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots`, then `provide { http.DnsLookup, http.ClientFetch(http.ClientFetchConfig {}) } { (try http.Client.get(url)).ok() }`. Never inside a transaction: it would hold a connection.
+A HTTP call: need `std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto`, then `provide { http.DnsLookup, http.ClientFetch(http.ClientFetchConfig {}) } { (try http.Client.get(url)).ok() }`. Never inside a transaction: it would hold a connection.
 In a scenario: `TestCall { method: "GET", path: "/v1/api-keys/1", headers: [("x-api-key", "k")] }.answer()`.
 
 **SQL**: `migrations/*.sql` (not its subdirectories) run when the server starts, in name order, before the tables of the model. Each file is one transaction, so its own `BEGIN` and `COMMIT` are ignored; a file with `CREATE INDEX CONCURRENTLY` runs statement by statement, so keep it alone. The table `vein_sql_files` keeps the SHA-256 of each applied file: change one and the server refuses to start, so write a new file. Start one server at a time when there is something to apply. `MIGRATE=off` starts without touching the schema, for a server whose role may not change it: apply the files first with one that may. `Fresh` empties only the tables of the model, those with `existing` too: a scenario empties your others with its own `TRUNCATE`.

@@ -23,7 +23,7 @@ let page = fetch_url(url, FetchOptions { timeout_ms: 20000, max_bytes: 32000000,
 ```
 
 - An `HttpReply` has `status`, `body: Vec<u8>` (gunzipped) and `headers` (`got.headers.get("etag")`). A status of 400 or more is an answer.
-- The caller needs `std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots`.
+- The caller needs `std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, tls.Tls, crypto.Crypto`.
 - `FetchOptions` also has `headers`, `body`, `connect_ms` (5000) and `plain_http`. `max_bytes` (16000000) limits the body as sent and as gunzipped. `timeout_ms` is for each hop, not for the whole chain of redirects. Plain HTTP only to `http://127.0.0.1` unless `plain_http`, which opens no private address. With `redirects`, another host gets your headers too, such as `x-api-key`: only `authorization` and `cookie` are dropped. No retry. Never inside a transaction.
 
 ## kit

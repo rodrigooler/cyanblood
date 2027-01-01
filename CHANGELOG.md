@@ -2,6 +2,24 @@
 
 Every change that reaches an app gets an entry here, newest first, with the steps an app needs. `check.sh` fails when `bin/`, `modules/`, `template/` or `fmt/` changed and this file did not. The log starts after `81dc416`, at #7.
 
+## 2027-01-01: Blood 0.0.30, breaking (#24)
+
+The server now does TLS and crypto with AWS-LC (`crypto.awslc`, `tls.awslc`); AWS-LC is audited, Blood's wrapper around it is not. Blood's pure-Blood backends (`crypto.Unaudited`, `tls.Unaudited`) are only for tests. The first build of a target downloads the AWS-LC archive from `anoma.ly` (`blood pkg fetch` gets it ahead of time); `linux-*-musl`, `windows-arm64` and `wasm32` have none.
+
+Upgrade:
+1. `blood toolchain install 0.0.30 && blood toolchain default 0.0.30` (the default is for the whole machine: set it back before building an app still on 0.0.26), or prefix every command below with `BLOOD_TOOLCHAIN=0.0.30`.
+2. In `package.blood`: add `source: .Blood` to every `Grant`, remove the `["http", "tls"]` grant, and add these to `deps`:
+   ```
+   Dep { name: "tls", source: .Blood, caps: [.Fs] }
+   Dep { name: "crypto", source: .Blood }
+   Dep { name: "crypto.awslc", source: .Blood, allow_ffi: true, caps: [.Random] }
+   Dep { name: "tls.awslc", source: .Blood, allow_ffi: true, caps: [.Fs, .Random] }
+   ```
+3. `blood pkg update`.
+4. In the app's own `.blood` files, add `tls.Tls, crypto.Crypto` to every `needs` that lists `std.sys.TlsRoots`, and `tls.Unaudited, crypto.Unaudited` to every `provide { std.sys.Host, ... }` of a test that reaches them. A `main` of your own provides `crypto.awslc.Sys, crypto.awslc.Live, tls.awslc.Sys, tls.awslc.Live`.
+5. `blood rewrite --to 0.0.30 --from 0.0.26 --allow-dirty` lists what is left; apply with `--apply`. Its notes on `gen/` need nothing.
+6. Name 0.0.30 wherever the app pins the compiler (Dockerfile, CI, runbooks). On arm64 (Linux and macOS) the build needs Clang 18+ or Apple Clang 17+: on Debian bookworm arm64 install `clang-19` and `lld-19`.
+
 ## 2026-12-28: Blood 0.0.26 (#23)
 
 Upgrade: `blood toolchain install 0.0.26 && blood toolchain default 0.0.26`, then `blood pkg update` in the app. Name 0.0.26 wherever the app pins the compiler (Dockerfile, CI, runbooks). Run `blood rewrite --to 0.0.26 --from 0.0.24 --allow-dirty` in the app and apply what it lists with `--apply`. By hand, in the app's own `.blood` files: a pattern `{ CONST }` now binds a new local instead of comparing with the constant, and not every case is an error: write `{ CONST: CONST }`. Search (hits inside strings and code blocks are fine): `grep -rnE '[{,] *[A-Z][A-Z0-9_]+ *[,}]' --include='*.blood' --exclude-dir=gen .` The default is for the whole machine: `blood toolchain default 0.0.24` again before building an app still on 0.0.24.
